@@ -17,10 +17,23 @@ class Espacio(models.Model):
 
     def clean(self):
         super().clean()
+        errores = {}
+
+        if self.nombre and not self.nombre.strip():
+            errores['nombre'] = 'El nombre no puede estar vacío.'
+
+        if self.capacidad is not None and self.capacidad < 1:
+            errores['capacidad'] = 'La capacidad debe ser al menos de 1 persona.'
+
         if self.precio_por_hora is not None and self.precio_por_hora <= 0:
-            raise ValidationError(
-                {'precio_por_hora': 'El precio por hora debe ser mayor a 0.'}
-            )
+            errores['precio_por_hora'] = 'El precio por hora debe ser mayor a 0.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.nombre} - {self.get_tipo_display()} (${self.precio_por_hora}/h)'

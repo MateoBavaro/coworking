@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ReservaForm
 from .models import Reserva
@@ -8,7 +10,8 @@ def crear_reserva(request):
     if request.method == 'POST':
         form = ReservaForm(request.POST)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, '¡Reserva creada exitosamente!')
             return redirect('lista_reservas')
     else:
@@ -18,7 +21,9 @@ def crear_reserva(request):
 
 
 def lista_reservas(request):
-    reservas = Reserva.objects.all().order_by('-fecha_inicio')
+    reservas = Reserva.objects.select_related('cliente', 'espacio').order_by(
+        '-fecha_inicio'
+    )
     return render(
         request, 'reservas/lista_reservas.html', {'reservas': reservas}
     )
@@ -27,7 +32,12 @@ def lista_reservas(request):
 def cancelar_reserva(request, reserva_id):
     reserva = get_object_or_404(Reserva, id=reserva_id)
     if request.method == 'POST':
-        reserva.estado = 'cancelada'
-        reserva.save()
-        messages.warning(request, f'La reserva #{reserva.id} fue cancelada.')
+        try:
+            reserva.cancelar()
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+        else:
+            messages.warning(
+                request, f'La reserva #{reserva.id} fue cancelada.'
+            )
     return redirect('lista_reservas')
