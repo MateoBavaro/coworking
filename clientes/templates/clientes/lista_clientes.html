@@ -5,37 +5,66 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2>Listado de Clientes</h2>
-    <a href="{% url 'crear_cliente' %}" class="btn btn-success">+ Nuevo Cliente</a>
+    <div class="d-flex gap-2">
+        {% if ver_todos %}
+            <a href="{% url 'lista_clientes' %}" class="btn btn-outline-secondary">Ver solo activos</a>
+        {% else %}
+            <a href="?ver_todos=1" class="btn btn-outline-secondary">Ver todos (incluye bajas)</a>
+        {% endif %}
+        <a href="{% url 'crear_cliente' %}" class="btn btn-success">+ Nuevo Cliente</a>
+    </div>
 </div>
 
 {% if messages %}
     {% for message in messages %}
-        <div class="alert alert-success">{{ message }}</div>
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
     {% endfor %}
 {% endif %}
 
 <div class="card shadow-sm">
     <div class="card-body">
-        <table class="table table-hover">
+        <table class="table table-hover align-middle">
             <thead>
                 <tr>
                     <th>Nombre</th>
                     <th>DNI</th>
                     <th>Email</th>
                     <th>Teléfono</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 {% for cliente in clientes %}
-                <tr>
+                <tr class="{% if not cliente.activo %}table-secondary text-muted{% endif %}">
                     <td>{{ cliente.nombre }}</td>
                     <td>{{ cliente.dni }}</td>
                     <td>{{ cliente.email }}</td>
                     <td>{{ cliente.telefono }}</td>
+                    <td>
+                        {% if cliente.activo %}
+                            <span class="badge bg-success">Activo</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Dado de baja</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if cliente.activo %}
+                            <form method="post" action="{% url 'dar_de_baja_cliente' cliente.id %}" class="d-inline" onsubmit="return confirm('¿Seguro que querés dar de baja a {{ cliente.nombre }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Dar de baja</button>
+                            </form>
+                        {% else %}
+                            <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="4" class="text-center">No hay clientes registrados aún.</td>
+                    <td colspan="6" class="text-center">No hay clientes registrados aún.</td>
                 </tr>
                 {% endfor %}
             </tbody>

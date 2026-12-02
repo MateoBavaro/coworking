@@ -10,7 +10,10 @@
 
 {% if messages %}
     {% for message in messages %}
-        <div class="alert alert-info">{{ message }}</div>
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
     {% endfor %}
 {% endif %}
 
@@ -23,17 +26,21 @@
                     <th>Espacio</th>
                     <th>Fecha Inicio</th>
                     <th>Fecha Fin</th>
+                    <th>Duración</th>
+                    <th>Total</th>
                     <th>Estado</th>
-                    <th>Acciones</th>
+                    <th class="text-end">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 {% for reserva in reservas %}
-                <tr>
+                <tr class="{% if reserva.estado == 'cancelada' %}table-secondary text-muted{% endif %}">
                     <td>{{ reserva.cliente.nombre }}</td>
                     <td>{{ reserva.espacio.nombre }}</td>
                     <td>{{ reserva.fecha_inicio|date:"d/m/Y H:i" }}</td>
                     <td>{{ reserva.fecha_fin|date:"d/m/Y H:i" }}</td>
+                    <td>{{ reserva.duracion_horas }} hs</td>
+                    <td>${{ reserva.costo_total }}</td>
                     <td>
                         {% if reserva.estado == 'confirmada' %}
                             <span class="badge bg-primary">Confirmada</span>
@@ -43,22 +50,22 @@
                             <span class="badge bg-secondary">{{ reserva.get_estado_display }}</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td class="text-end">
                         {% if reserva.estado == 'confirmada' %}
-                        <form method="post" action="{% url 'cancelar_reserva' reserva.id %}" style="display:inline;">
+                        <form method="post" action="{% url 'cancelar_reserva' reserva.id %}" class="d-inline" onsubmit="return confirm('¿Seguro que querés cancelar esta reserva?');">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Seguro que querés cancelar esta reserva?')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
                                 Cancelar
                             </button>
                         </form>
                         {% else %}
-                        <span class="text-muted">-</span>
+                        <span class="text-muted small">—</span>
                         {% endif %}
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center">No hay reservas registradas aún.</td>
+                    <td colspan="8" class="text-center">No hay reservas registradas aún.</td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -37,3 +37,14 @@ class Espacio(models.Model):
 
     def __str__(self):
         return f'{self.nombre} - {self.get_tipo_display()} (${self.precio_por_hora}/h)'
+
+    
+    def dar_de_baja(self):
+        if not self.disponible:
+            raise ValidationError('El espacio ya se encuentra dado de baja.')
+        if self.reservas.filter(estado='confirmada').exists():
+            raise ValidationError(
+                'No se puede dar de baja un espacio con reservas confirmadas.'
+            )
+        self.disponible = False
+        self.save()

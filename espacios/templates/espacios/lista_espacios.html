@@ -3,20 +3,53 @@
 {% block title %}Espacios Disponibles - Co-Working{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">Espacios Disponibles</h2>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>{% if ver_todos %}Todos los Espacios{% else %}Espacios Disponibles{% endif %}</h2>
+    <div>
+        {% if ver_todos %}
+            <a href="{% url 'lista_espacios' %}" class="btn btn-outline-secondary">Ver solo disponibles</a>
+        {% else %}
+            <a href="?ver_todos=1" class="btn btn-outline-secondary">Ver todos (incluye bajas)</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    {% endfor %}
+{% endif %}
 
 <div class="row">
     {% for espacio in espacios %}
     <div class="col-md-4 mb-4">
-        <div class="card h-100 shadow-sm">
+        <div class="card h-100 shadow-sm {% if not espacio.disponible %}border-secondary bg-light text-muted{% endif %}">
             <div class="card-body">
-                <h5 class="card-title">{{ espacio.nombre }}</h5>
-                <h6 class="card-subtitle mb-2 text-muted">{{ espacio.get_tipo_display }}</h6>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">{{ espacio.nombre }}</h5>
+                    {% if espacio.disponible %}
+                        <span class="badge bg-success">Disponible</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Dado de baja</span>
+                    {% endif %}
+                </div>
+                <h6 class="card-subtitle mb-3 text-muted">{{ espacio.get_tipo_display }}</h6>
                 <p class="card-text">
                     <strong>Capacidad:</strong> {{ espacio.capacidad }} personas<br>
                     <strong>Precio por hora:</strong> ${{ espacio.precio_por_hora }}
                 </p>
             </div>
+            {% if espacio.disponible %}
+            <div class="card-footer bg-transparent border-top-0 text-end">
+                <form method="post" action="{% url 'dar_de_baja_espacio' espacio.id %}" class="d-inline" onsubmit="return confirm('¿Seguro que querés dar de baja el espacio {{ espacio.nombre }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Dar de baja</button>
+                </form>
+            </div>
+            {% endif %}
         </div>
     </div>
     {% empty %}
