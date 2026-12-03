@@ -1,5 +1,7 @@
 from decimal import Decimal
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.db import models
 from django.utils import timezone
 from clientes.models import Cliente
@@ -101,8 +103,34 @@ class Reserva(models.Model):
                     })
 
     def save(self, *args, **kwargs):
+        es_nueva = self.pk is None
         self.full_clean()
         super().save(*args, **kwargs)
+
+        if es_nueva:
+            asunto = f'Nueva Reserva #{self.pk} - {self.espacio.nombre}'
+            mensaje = (
+                f'Se ha registrado una nueva reserva en Co-Working UTN:\n\n'
+                f'• Reserva N°: #{self.pk}\n'
+                f'• Cliente: {self.cliente.nombre}\n'
+                f'• Espacio: {self.espacio.nombre}\n'
+                f'• Inicio: {self.fecha_inicio.strftime("%d/%m/%Y %H:%M")}\n'
+                f'• Fin: {self.fecha_fin.strftime("%d/%m/%Y %H:%M")}\n'
+                f'• Duración: {self.duracion_horas} hs\n'
+                f'• Costo Total: ${self.costo_total}\n'
+            )
+
+            destinatarios = [settings.MAILERS['default']['OPTIONS']['username']]
+            if getattr(self.cliente, 'email', None):
+                destinatarios.append(self.cliente.email)
+
+            send_mail(
+                subject=asunto,
+                message=mensaje,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=destinatarios,
+                fail_silently=True,
+            )
 
     def __str__(self):
         return f'Reserva #{self.pk} - {self.cliente.nombre} en {self.espacio.nombre}'
