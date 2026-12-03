@@ -76,6 +76,13 @@ class Reserva(models.Model):
                 fail_silently=True,
             )
 
+    @classmethod
+    def actualizar_finalizadas(cls):
+        return cls.objects.filter(
+            estado='confirmada',
+            fecha_fin__lt=timezone.now(),
+        ).update(estado='completada')
+
     def clean(self):
         super().clean()
 

@@ -21,6 +21,7 @@ def crear_reserva(request):
 
 
 def lista_reservas(request):
+    Reserva.actualizar_finalizadas()
     reservas = Reserva.objects.select_related('cliente', 'espacio').order_by(
         '-fecha_inicio'
     )
