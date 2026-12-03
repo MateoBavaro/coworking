@@ -57,25 +57,46 @@ class Reserva(models.Model):
             fin_local = timezone.localtime(self.fecha_fin)
 
             asunto = f'Cancelación de Reserva #{self.pk} - {self.espacio.nombre}'
-            mensaje = (
+            mensaje_texto = (
                 f'Hola {self.cliente.nombre}, te informamos que tu reserva '
                 f'en Co-Working UTN ha sido cancelada:\n\n'
                 f'Datos de la reserva cancelada:\n'
                 f'• Reserva N°: #{self.pk}\n'
                 f'• Espacio: {self.espacio.nombre}\n'
                 f'• Inicio: {inicio_local.strftime("%d/%m/%Y %H:%M")}\n'
-                f'• Fin: {fin_local.strftime("%d/%m/%Y %H:%M")}\n\n'
+                f'• Fin: {fin_local.strftime("%d/%m/%Y %H:%M")}\n'
+                f'• Duración: {self.duracion_horas} hs\n'
+                f'• Costo estimado: ${self.costo_total}\n\n'
                 f'Si necesitás reprogramar tu turno, podés volver a reservar '
                 f'cuando quieras.'
             )
 
-            send_mail(
-                subject=asunto,
-                message=mensaje,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[self.cliente.email],
-                fail_silently=True,
+            contexto = {
+                'cliente_nombre': self.cliente.nombre,
+                'cliente_dni': self.cliente.dni,
+                'cliente_email': self.cliente.email,
+                'cliente_telefono': self.cliente.telefono,
+                'reserva_id': self.pk,
+                'espacio_nombre': self.espacio.nombre,
+                'fecha_inicio': inicio_local.strftime('%d/%m/%Y %H:%M'),
+                'fecha_fin': fin_local.strftime('%d/%m/%Y %H:%M'),
+                'duracion_horas': self.duracion_horas,
+                'costo_total': self.costo_total,
+                'estado': self.get_estado_display(),
+            }
+
+            html_contenido = render_to_string(
+                'reservas/email_cancelacion_reserva.html', contexto
             )
+
+            correo = EmailMultiAlternatives(
+                subject=asunto,
+                body=mensaje_texto,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[self.cliente.email],
+            )
+            correo.attach_alternative(html_contenido, 'text/html')
+            correo.send(fail_silently=True)
 
     @classmethod
     def actualizar_finalizadas(cls):
