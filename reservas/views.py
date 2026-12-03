@@ -5,6 +5,7 @@ from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ReservaForm
 from .models import Reserva
+from decimal import Decimal
 
 
 def crear_reserva(request):
@@ -48,20 +49,40 @@ def cancelar_reserva(request, reserva_id):
 def dashboard(request):
     Reserva.actualizar_finalizadas()
 
-    reservas_validas = Reserva.objects.filter(estado__in=['confirmada', 'completada'])
+    reservas_validas = list(
+        Reserva.objects.filter(estado__in=['confirmada', 'completada'])
+        .select_related('espacio')
+    )
+
+    ingresos_totales = sum(
+        (r.costo_total for r in reservas_validas), Decimal('0.00')
+    )
 
     total_reservas = Reserva.objects.count()
     confirmadas_count = Reserva.objects.filter(estado='confirmada').count()
     completadas_count = Reserva.objects.filter(estado='completada').count()
     canceladas_count = Reserva.objects.filter(estado='cancelada').count()
 
-    por_espacio = (
-        reservas_validas.values('espacio__nombre')
-        .annotate(cantidad=Count('id'))
-        .order_by('-cantidad', 'espacio__nombre')
+    resumen_espacios = {}
+    for r in reservas_validas:
+        nombre = r.espacio.nombre
+        if nombre not in resumen_espacios:
+            resumen_espacios[nombre] = {
+                'espacio__nombre': nombre,
+                'cantidad': 0,
+                'ingresos': Decimal('0.00'),
+            }
+        resumen_espacios[nombre]['cantidad'] += 1
+        resumen_espacios[nombre]['ingresos'] += r.costo_total
+
+    por_espacio = sorted(
+        resumen_espacios.values(),
+        key=lambda item: (item['ingresos'], item['cantidad']),
+        reverse=True,
     )
 
     contexto = {
+        'ingresos_totales': ingresos_totales,
         'total_reservas': total_reservas,
         'confirmadas_count': confirmadas_count,
         'completadas_count': completadas_count,

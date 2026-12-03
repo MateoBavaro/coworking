@@ -22,4 +22,5 @@ urlpatterns = [
     path('', include('espacios.urls')),
     path('reservas/', include('reservas.urls')),
     path('clientes/', include('clientes.urls')),  
+    path('reservas/', include('reservas.urls')),
 ]
