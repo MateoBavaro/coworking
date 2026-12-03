@@ -51,6 +51,31 @@ class Reserva(models.Model):
         self.estado = 'cancelada'
         self.save()
 
+        if getattr(self.cliente, 'email', None):
+            inicio_local = timezone.localtime(self.fecha_inicio)
+            fin_local = timezone.localtime(self.fecha_fin)
+
+            asunto = f'Cancelación de Reserva #{self.pk} - {self.espacio.nombre}'
+            mensaje = (
+                f'Hola {self.cliente.nombre}, te informamos que tu reserva '
+                f'en Co-Working UTN ha sido cancelada:\n\n'
+                f'Datos de la reserva cancelada:\n'
+                f'• Reserva N°: #{self.pk}\n'
+                f'• Espacio: {self.espacio.nombre}\n'
+                f'• Inicio: {inicio_local.strftime("%d/%m/%Y %H:%M")}\n'
+                f'• Fin: {fin_local.strftime("%d/%m/%Y %H:%M")}\n\n'
+                f'Si necesitás reprogramar tu turno, podés volver a reservar '
+                f'cuando quieras.'
+            )
+
+            send_mail(
+                subject=asunto,
+                message=mensaje,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[self.cliente.email],
+                fail_silently=True,
+            )
+
     def clean(self):
         super().clean()
 
