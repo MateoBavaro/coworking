@@ -57,8 +57,10 @@ coworking/
 
 1. **Clonar el repositorio:**
 
+   ```bash
    git clone https://github.com/MateoBavaro/coworking.git
-cd coworking
+   cd coworking
+   ```
 
 2. **Crear y activar el entorno virtual:**
 
