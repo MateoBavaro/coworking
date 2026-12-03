@@ -1,7 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
+from django.core import mail
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from clientes.models import Cliente
 from espacios.models import Espacio
@@ -9,6 +11,7 @@ from .forms import ReservaForm
 from .models import Reserva
 
 
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class ReservaModelYFormTests(TestCase):
     def setUp(self):
         self.cliente = Cliente.objects.create(
@@ -38,18 +41,25 @@ class ReservaModelYFormTests(TestCase):
         self.assertEqual(reserva.estado, 'confirmada')
         self.assertEqual(reserva.duracion_horas, Decimal('3.00'))
         self.assertEqual(reserva.costo_total, Decimal('7500.00'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Confirmación de Reserva', mail.outbox[0].subject)
 
-    def test_cancelar_reserva_baja_logica(self):
+    def test_cancelar_reserva_baja_logica_y_envia_mail(self):
         reserva = Reserva.objects.create(
             cliente=self.cliente,
             espacio=self.espacio,
             fecha_inicio=self.inicio,
             fecha_fin=self.fin,
         )
+        mail.outbox.clear()
+
         reserva.cancelar()
         reserva.refresh_from_db()
+
         self.assertEqual(reserva.estado, 'cancelada')
         self.assertEqual(Reserva.objects.count(), 1)  # Persiste en historial
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Cancelación de Reserva', mail.outbox[0].subject)
 
     def test_reservar_mismo_horario_si_anterior_fue_cancelada(self):
         reserva1 = Reserva.objects.create(
@@ -67,6 +77,24 @@ class ReservaModelYFormTests(TestCase):
             fecha_fin=self.fin,
         )
         self.assertEqual(reserva2.estado, 'confirmada')
+
+    def test_actualizar_finalizadas_marca_completadas(self):
+        reserva = Reserva.objects.create(
+            cliente=self.cliente,
+            espacio=self.espacio,
+            fecha_inicio=self.inicio,
+            fecha_fin=self.fin,
+        )
+        Reserva.objects.filter(pk=reserva.pk).update(
+            fecha_inicio=timezone.now() - timedelta(hours=4),
+            fecha_fin=timezone.now() - timedelta(hours=1),
+        )
+
+        actualizadas = Reserva.actualizar_finalizadas()
+        reserva.refresh_from_db()
+
+        self.assertEqual(actualizadas, 1)
+        self.assertEqual(reserva.estado, 'completada')
 
     # --- Casos inválidos (invariantes de negocio) ---
 
@@ -130,7 +158,7 @@ class ReservaModelYFormTests(TestCase):
         with self.assertRaises(ValidationError):
             reserva.cancelar()
 
-    # --- Formulario ---
+    # --- Formulario y exportación ---
 
     def test_form_oculta_espacios_inactivos(self):
         espacio_baja = Espacio.objects.create(
@@ -144,3 +172,19 @@ class ReservaModelYFormTests(TestCase):
         espacios_en_form = form.fields['espacio'].queryset
         self.assertIn(self.espacio, espacios_en_form)
         self.assertNotIn(espacio_baja, espacios_en_form)
+
+    def test_exportar_reporte_csv_devuelve_archivo_valido(self):
+        Reserva.objects.create(
+            cliente=self.cliente,
+            espacio=self.espacio,
+            fecha_inicio=self.inicio,
+            fecha_fin=self.fin,
+        )
+
+        response = self.client.get(reverse('exportar_reporte_csv'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('text/csv', response['Content-Type'])
+        contenido = response.content.decode('utf-8-sig')
+        self.assertIn('Ana Pérez', contenido)
+        self.assertIn('Sala Alpha', contenido)
