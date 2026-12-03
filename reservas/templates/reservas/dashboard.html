@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Co-Working UTN{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Panel de Estadísticas e Ingresos</h2>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Ingresos Totales (Confirmadas + Completadas)</small>
+                <h3 class="mt-1 mb-0">${{ ingresos_totales }}</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Reservas Activas (Confirmadas)</small>
+                <h3 class="mt-1 mb-0">{{ confirmadas_count }}</h3>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <small class="text-muted">Reservas Completadas / Canceladas</small>
+                <h3 class="mt-1 mb-0">{{ completadas_count }} / {{ canceladas_count }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <h4>Rendimiento por Espacio</h4>
+    <table class="table table-striped mt-2">
+        <thead>
+            <tr>
+                <th>Espacio</th>
+                <th>Cantidad de Reservas</th>
+                <th>Ingresos Generados</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in por_espacio %}
+            <tr>
+                <td>{{ item.espacio__nombre }}</td>
+                <td>{{ item.cantidad }}</td>
+                <td>${{ item.ingresos }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3">Todavía no hay reservas confirmadas ni completadas.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import ReservaForm
 from .models import Reserva
@@ -42,3 +43,29 @@ def cancelar_reserva(request, reserva_id):
                 request, f'La reserva #{reserva.id} fue cancelada.'
             )
     return redirect('lista_reservas')
+
+
+def dashboard(request):
+    Reserva.actualizar_finalizadas()
+
+    reservas_validas = Reserva.objects.filter(estado__in=['confirmada', 'completada'])
+
+    total_reservas = Reserva.objects.count()
+    confirmadas_count = Reserva.objects.filter(estado='confirmada').count()
+    completadas_count = Reserva.objects.filter(estado='completada').count()
+    canceladas_count = Reserva.objects.filter(estado='cancelada').count()
+
+    por_espacio = (
+        reservas_validas.values('espacio__nombre')
+        .annotate(cantidad=Count('id'))
+        .order_by('-cantidad', 'espacio__nombre')
+    )
+
+    contexto = {
+        'total_reservas': total_reservas,
+        'confirmadas_count': confirmadas_count,
+        'completadas_count': completadas_count,
+        'canceladas_count': canceladas_count,
+        'por_espacio': por_espacio,
+    }
+    return render(request, 'reservas/dashboard.html', contexto)
