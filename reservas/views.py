@@ -3,9 +3,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import HttpResponse
 from .forms import ReservaForm
 from .models import Reserva
 from decimal import Decimal
+import csv
 
 
 def crear_reserva(request):
@@ -90,3 +92,44 @@ def dashboard(request):
         'por_espacio': por_espacio,
     }
     return render(request, 'reservas/dashboard.html', contexto)
+
+
+def exportar_reporte_csv(request):
+    Reserva.actualizar_finalizadas()
+
+    reservas = (
+        Reserva.objects.filter(estado__in=['confirmada', 'completada'])
+        .select_related('cliente', 'espacio')
+        .order_by('-fecha_inicio')
+    )
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
+    response['Content-Disposition'] = 'attachment; filename="reporte_coworking_utn.csv"'
+
+    writer = csv.writer(response, delimiter=';')
+    writer.writerow([
+        'Reserva ID',
+        'Cliente',
+        'DNI',
+        'Espacio',
+        'Fecha Inicio',
+        'Fecha Fin',
+        'Duracion (hs)',
+        'Estado',
+        'Costo Total ($)',
+    ])
+
+    for r in reservas:
+        writer.writerow([
+            r.pk,
+            r.cliente.nombre,
+            r.cliente.dni,
+            r.espacio.nombre,
+            r.fecha_inicio.strftime('%d/%m/%Y %H:%M'),
+            r.fecha_fin.strftime('%d/%m/%Y %H:%M'),
+            str(r.duracion_horas).replace('.', ','),
+            r.get_estado_display(),
+            str(r.costo_total).replace('.', ','),
+        ])
+
+    return response
